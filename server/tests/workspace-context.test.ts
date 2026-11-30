@@ -355,6 +355,24 @@ describe('WorkspaceContext.initialize', () => {
         }
     }
 
+    // The analyser reads a library's sources from the paths the response
+    // file lists, and knows them by those paths; the project's own sources
+    // are sent to it, and it knows them by their URIs.
+    it('names a library file to the analyser by the path the response file lists it under', async () => {
+        const config = stubConfig([]);
+        config.library_files = ['/store/runtime/src/pipes.ghul'];
+
+        const told: string[][] = [];
+        context.on_library_files = files => told.push(files);
+
+        await context.initialize();
+
+        expect(told).toEqual([['/store/runtime/src/pipes.ghul']]);
+        expect(context.analyserPath('file:///store/runtime/src/pipes.ghul')).toBe('/store/runtime/src/pipes.ghul');
+        expect(context.analyserPath('file:///path/to/workspace/test.ghul')).toBe('file:///path/to/workspace/test.ghul');
+        expect(context.requester.analyser_path('file:///store/runtime/src/pipes.ghul')).toBe('/store/runtime/src/pipes.ghul');
+    });
+
     function stubConfig(missing_assemblies: string[]): GhulConfig {
         const config = {
             compiler: ['ghul'],

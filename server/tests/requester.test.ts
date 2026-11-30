@@ -213,6 +213,21 @@ describe('Requester', () => {
         expect(response.expectations).toEqual([]);
     });
 
+    it('names each file to the analyser as analyser_path says', () => {
+        requester.analyser_path = uri => uri === 'file:///store/lib.ghul' ? '/store/lib.ghul' : uri;
+
+        requester.sendEditDeltas([{
+            path: 'file:///store/lib.ghul', start_line: 1, start_column: 1, end_line: 1, end_column: 1, new_text: 'x', expected_length: 10
+        }]);
+
+        expect(parseOnlyRequest(stream).files[0].path).toBe('/store/lib.ghul');
+
+        stream.written = [];
+        requester.sendOpenFiles(['file:///store/lib.ghul', 'file:///own.ghul']);
+
+        expect(parseOnlyRequest(stream)).toEqual({ kind: 'set_open_files', paths: ['/store/lib.ghul', 'file:///own.ghul'] });
+    });
+
     it('sendAddReferences writes the paths and answers with the analyser\'s reply', async () => {
         expect(await requester.sendAddReferences(['/cells/a.dll'])).toBeNull();
 

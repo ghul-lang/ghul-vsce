@@ -1,0 +1,6 @@
+{
+    "name": "cli-library-project",
+    "targets": ["llvm"],
+    "sources": ["src/**/*.ghul"],
+    "dependencies": { "ghul-runtime": { "version": ">=57.0.0" } }
+}

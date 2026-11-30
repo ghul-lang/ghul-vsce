@@ -247,6 +247,44 @@ describe('getGhulConfig', () => {
         });
     });
 
+    // A wasm or llvm build compiles the runtime, and any other source library,
+    // from source: the ghul tool lists each library's files in the response
+    // file after its --library-source declaration.
+    it('records the library source files the response file lists', () => {
+        const workspace = ws();
+
+        const response_file = join(workspace, 'project.rsp');
+        writeFileSync(response_file, [
+            '--target llvm',
+            '--library-source ghul-runtime@58.0.1=/store/runtime',
+            '/store/runtime/ghul-core/src/string.ghul',
+            '"/store/runtime/ghul-runtime/src/pipe functions.ghul"',
+            '--library-source lib@1.0.0=/elsewhere/lib',
+            '/elsewhere/lib/src/lib.ghul',
+            '',
+        ].join('\n'));
+
+        const cfg = getGhulConfig(workspace, {}, response_file, null, ['from-manifest']);
+
+        expect(cfg.library_files).toEqual([
+            '/store/runtime/ghul-core/src/string.ghul',
+            '/store/runtime/ghul-runtime/src/pipe functions.ghul',
+            '/elsewhere/lib/src/lib.ghul',
+        ]);
+        expect(cfg.arguments).toContain('/elsewhere/lib/src/lib.ghul');
+    });
+
+    it('records no library files when the response file lists none', () => {
+        const workspace = ws();
+
+        const response_file = join(workspace, 'project.rsp');
+        writeFileSync(response_file, '--target dotnet\n-a /r/ghul-runtime.dll\n');
+
+        const cfg = getGhulConfig(workspace, {}, response_file, null, ['from-manifest']);
+
+        expect(cfg.library_files).toEqual([]);
+    });
+
     // The convention across this ecosystem is a shared Directory.Build.props
     // carrying <GhulSources>, so the project file names none of its own. Read
     // as "this project has no sources", that left the analyser compiling only

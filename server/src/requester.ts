@@ -81,6 +81,11 @@ export class Requester {
     wait_for_quiet: () => Promise<void> = () => Promise.resolve();
     quiet_now: () => boolean = () => true;
 
+    // How the analyser names the file a URI names. It knows the project's
+    // own sources by URI, as they are sent to it, and a library's sources by
+    // the path the response file lists them under.
+    analyser_path: (uri: string) => string = normalizeFileUri;
+
     watchdog_timer: NodeJS.Timer;
 
     constructor(
@@ -289,7 +294,7 @@ export class Requester {
         this.send({
             kind: "edit",
             files: documents.map(({ uri, source }) => ({
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 source: source
             }))
         });
@@ -302,7 +307,7 @@ export class Requester {
 
         this.send({
             kind: "edit_delta",
-            files: deltas
+            files: deltas.map(delta => ({ ...delta, path: this.analyser_path(delta.path) }))
         });
     }
 
@@ -318,7 +323,7 @@ export class Requester {
 
         this.send({
             kind: "set_open_files",
-            paths: uris.map(uri => normalizeFileUri(uri))
+            paths: uris.map(uri => this.analyser_path(uri))
         });
     }
 
@@ -335,7 +340,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "code_actions",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 start_line: range.start.line + 1,
                 start_column: range.start.character + 1,
                 end_line: range.end.line + 1,
@@ -350,7 +355,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "hover",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 line: line + 1,
                 column: character + 1
             });
@@ -363,7 +368,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "definition",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 line: line + 1,
                 column: character + 1
             });
@@ -376,7 +381,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "declaration",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 line: line + 1,
                 column: character + 1
             });
@@ -400,7 +405,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "complete",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 line: line + 1,
                 column: character + 1,
                 is_member_trigger: is_member_trigger
@@ -414,7 +419,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "signature",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 line: line + 1,
                 column: character + 1
             });
@@ -427,7 +432,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "symbols",
-                path: normalizeFileUri(uri)
+                path: this.analyser_path(uri)
             });
 
             return this.response_handler.expectSymbols();
@@ -449,7 +454,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "references",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 line: line + 1,
                 column: character + 1
             });
@@ -462,7 +467,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "implementation",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 line: line + 1,
                 column: character + 1
             });
@@ -475,7 +480,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "type_definition",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 line: line + 1,
                 column: character + 1
             });
@@ -488,7 +493,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "rename",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 line: line + 1,
                 column: character + 1,
                 new_name: newName
@@ -502,7 +507,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "semantic_tokens",
-                path: normalizeFileUri(uri)
+                path: this.analyser_path(uri)
             });
 
             return this.response_handler.expectSemanticTokens();
@@ -517,7 +522,7 @@ export class Requester {
             // position exclusive, matching every other range on the wire.
             let request: any = {
                 kind: "inlay_hints",
-                path: normalizeFileUri(uri)
+                path: this.analyser_path(uri)
             };
 
             if (this.response_handler.inlay_hint_ranges_supported) {
@@ -540,7 +545,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "format",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 source: source
             });
 
@@ -552,7 +557,7 @@ export class Requester {
         return this.whenAnalysed(() => {
             this.send({
                 kind: "format_range",
-                path: normalizeFileUri(uri),
+                path: this.analyser_path(uri),
                 start_line: range.start.line + 1,
                 start_column: range.start.character + 1,
                 end_line: range.end.line + 1,

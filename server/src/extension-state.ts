@@ -1,7 +1,8 @@
 import {
     Connection,
     TextDocuments,
-    DidChangeWatchedFilesParams
+    DidChangeWatchedFilesParams,
+    TextDocumentChangeEvent
 } from 'vscode-languageserver';
 
 import {
@@ -12,6 +13,7 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { URI } from 'vscode-uri';
 
+import { accessSync, constants } from 'fs';
 import { dirname } from 'path';
 
 import { ConnectionEventHandler } from './connection-event-handler';
@@ -82,6 +84,12 @@ export class ExtensionState {
     // are looked for again.
     private test_root_of_directory: Map<string, string | null> = new Map();
 
+    // The library source files each project compiles in, by project root, as
+    // its response file lists them. Kept when a project's analyser is stopped
+    // to make room for another, so that opening one of these files starts it
+    // again; forgotten when the folder holding the project closes.
+    private library_files: Map<string, Set<string>> = new Map();
+
     // Collections already announced, so the notice is given once each.
     private announced_collections: Set<string> = new Set();
 
@@ -120,6 +128,7 @@ export class ExtensionState {
         this.test_roots.clear();
         this.test_root_of_directory.clear();
         this.announced_collections.clear();
+        this.library_files.clear();
         this.pool = new AnalyserPool(4);
         this.visible = null;
         this.over_cap_reported = false;
@@ -148,9 +157,7 @@ export class ExtensionState {
 
             trace(opening ? 'didOpenContent' : 'didChange', change.document.uri, this);
 
-            const workspace = this.getWorkspaceForUri(change.document.uri, opening ? Use.PASSIVE : Use.INTERACTIVE);
-
-            workspace?.edit_queue.queueEdit(change);
+            this.routeContentChange(change, opening);
         });
 
         // Open-set membership changes only on open/close, not on every
@@ -262,10 +269,23 @@ export class ExtensionState {
         context.host_compiler = this.host_compiler;
         context.response_handler.client_supports_refresh = this.client_supports_refresh;
         context.server_manager.on_process_change = () => this.scheduleAnnouncePool();
+        context.on_library_files = files => this.library_files.set(workspace_root, new Set(files.map(file => file.replace(/\\/g, '/'))));
 
         this.workspaces.set(workspace_root, context);
 
         return context;
+    }
+
+    // Hands a document's new text to the project that owns it. The text of a
+    // library file that cannot be written is not handed on.
+    public routeContentChange(change: TextDocumentChangeEvent<TextDocument>, opening: boolean) {
+        const workspace = this.getWorkspaceForUri(change.document.uri, opening ? Use.PASSIVE : Use.INTERACTIVE);
+
+        if (!workspace || this.isReadOnlyLibraryFile(workspace.workspace_root, change.document.uri)) {
+            return;
+        }
+
+        workspace.edit_queue.queueEdit(change);
     }
 
     // Looks for the projects and collections under an open folder and returns
@@ -301,6 +321,7 @@ export class ExtensionState {
     public removeFolder(folder: string) {
         this.discovered.delete(folder);
         this.unregisterWorkspace(folder);
+        this.library_files.delete(folder);
 
         // What the remaining open folders still hold.
         const still_held = new Set<string>(this.discovered.keys());
@@ -312,6 +333,12 @@ export class ExtensionState {
         for (const root of Array.from(this.workspaces.keys())) {
             if (this.isUnder(root, folder) && !still_held.has(root)) {
                 this.unregisterWorkspace(root);
+            }
+        }
+
+        for (const root of Array.from(this.library_files.keys())) {
+            if (this.isUnder(root, folder) && !still_held.has(root)) {
+                this.library_files.delete(root);
             }
         }
 
@@ -424,7 +451,10 @@ export class ExtensionState {
         // hand it their current text, which for a restored unsaved buffer is
         // not what is on disk.
         for (const document of this.documents?.all() ?? []) {
-            if (this.isUnder(URI.parse(document.uri).fsPath, root) && context.claimsSourceFile(document.uri)) {
+            const own = this.isUnder(URI.parse(document.uri).fsPath, root) && context.claimsSourceFile(document.uri);
+            const library = this.isLibraryFileOf(root, document.uri) && !this.isReadOnlyLibraryFile(root, document.uri);
+
+            if (own || library) {
                 context.edit_queue.queueEdit(Object.freeze({ document }));
             }
         }
@@ -602,7 +632,18 @@ export class ExtensionState {
         }
         this.collectionRoots().forEach(root => consider(root, 'collection'));
 
-        return best ? `${(best as any).kind}:${(best as any).root}` : 'none';
+        if (best) {
+            return `${(best as any).kind}:${(best as any).root}`;
+        }
+
+        const owners = this.libraryOwnersOf(fs_path.replace(/\\/g, '/'));
+        const started = owners.filter(root => this.workspaces.has(root));
+
+        if (started.length > 0) {
+            return `library:${this.mostRecentlyUsed(started)}`;
+        }
+
+        return owners.length > 0 ? `library:${owners[0]}` : 'none';
     }
 
     // The test holding a file, where the file is under an open folder and a
@@ -689,6 +730,8 @@ export class ExtensionState {
     // routinely holds .ghul files the project does not compile, a nested test
     // project being the usual case, and analysing those against the enclosing
     // project reports errors about a compilation they are not part of.
+    // A file no workspace's own sources include goes to the project that
+    // compiles it in as library source, if one does (see libraryOwner).
     // Returns null if no workspace claims the file — caller should drop the
     // request rather than route arbitrarily.
     //
@@ -782,7 +825,94 @@ export class ExtensionState {
             }
         }
 
-        return null;
+        return this.libraryOwner(fs_path_normalised, uri, use);
+    }
+
+    // The project that compiles a file in as library source, for a file that
+    // no project owns: the runtime a wasm or llvm build compiles from the
+    // ghul tool's library cache, or a library a manifest names by a path
+    // outside every open folder. Definition lands in such a file, and the
+    // analyser that compiled it can answer for it. Where several projects
+    // compile it, the one used most recently answers. A project whose analyser
+    // was stopped to make room starts again, as a project found under an open
+    // folder starts, when the file is opened or asked about.
+    private libraryOwner(fs_path_normalised: string, uri: string, use: Use): WorkspaceContext | null {
+        const owners = this.libraryOwnersOf(fs_path_normalised);
+
+        if (owners.length === 0) {
+            return null;
+        }
+
+        const started = owners.filter(root => this.workspaces.has(root));
+
+        if (started.length > 0) {
+            const root = this.mostRecentlyUsed(started);
+
+            if (use === Use.INTERACTIVE) {
+                this.pool.touch(root);
+                this.scheduleAnnouncePool();
+            }
+
+            return this.workspaces.get(root)!;
+        }
+
+        const starts = use === Use.INTERACTIVE || (use === Use.PASSIVE && this.isVisible(uri));
+
+        if (!starts) {
+            return null;
+        }
+
+        const root = owners[0];
+
+        if (use === Use.INTERACTIVE) {
+            this.pool.touch(root);
+        }
+
+        return this.activate(root);
+    }
+
+    private libraryOwnersOf(fs_path_normalised: string): string[] {
+        const owners: string[] = [];
+
+        for (const [root, files] of this.library_files) {
+            if (files.has(fs_path_normalised)) {
+                owners.push(root);
+            }
+        }
+
+        return owners;
+    }
+
+    private mostRecentlyUsed(roots: string[]): string {
+        return roots.reduce((best, root) =>
+            (this.pool.idleSince(root) ?? -Infinity) > (this.pool.idleSince(best) ?? -Infinity) ? root : best);
+    }
+
+    private isLibraryFileOf(root: string, uri: string): boolean {
+        try {
+            return this.library_files.get(root)?.has(URI.parse(uri).fsPath.replace(/\\/g, '/')) ?? false;
+        } catch {
+            return false;
+        }
+    }
+
+    // A library file the project compiles that cannot be written, such as one
+    // in the ghul tool's library cache. Its text in an editor is not passed to
+    // the analyser: it cannot be saved, so analysing an edit to it would
+    // answer for code the build never sees. A library the user can write,
+    // such as one a manifest names by path, is passed like any source.
+    private isReadOnlyLibraryFile(root: string, uri: string): boolean {
+        if (!this.isLibraryFileOf(root, uri)) {
+            return false;
+        }
+
+        try {
+            accessSync(URI.parse(uri).fsPath, constants.W_OK);
+
+            return false;
+        } catch {
+            return true;
+        }
     }
 
     // Single demux for watched-file events: the LSP Connection only allows one
