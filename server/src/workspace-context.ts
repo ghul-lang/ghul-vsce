@@ -1,4 +1,4 @@
-import { pathToFileURL } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 import { existsSync } from 'fs';
 import { join } from 'path';
@@ -33,6 +33,7 @@ import { generateGhulOptionsJson } from './generate-ghul-options-json';
 import { generateResponseFile } from './generate-response-file';
 import { COMPILER_HOST_RELEASE, generateManifestResponseFile, hasGhulproj, isManifestProject, isOlder, manifestCompiler, toolArguments, toolVersion } from './manifest-project';
 import { TempDirectory } from './temp-directory';
+import { normalizeFileUri } from './normalize-file-uri';
 
 // How long to wait for the client to answer for its settings before falling
 // back to the project's own configuration. Setup cannot proceed without an
@@ -110,6 +111,15 @@ export class WorkspaceContext {
     // The compiler and flags the host named in its initializationOptions.
     host_compiler: HostCompiler = {};
 
+    // Told the library source files this project compiles in each time its
+    // configuration is read, so the registry can route a file outside every
+    // open folder to the project that compiles it.
+    on_library_files: ((files: string[]) => void) | null = null;
+
+    // The library source files this project compiles in, each under the path
+    // the response file lists it by, keyed by that path with forward slashes.
+    private library_files: Map<string, string> = new Map();
+
     private initialize_running: Promise<void> | null = null;
     private initialize_queued: Promise<void> | null = null;
 
@@ -165,6 +175,7 @@ export class WorkspaceContext {
         // cannot answer mid-compile.
         this.requester.wait_for_quiet = () => this.edit_queue?.whenNotCompiling() ?? Promise.resolve();
         this.requester.quiet_now = () => this.edit_queue?.isCompiling() !== true;
+        this.requester.analyser_path = uri => this.analyserPath(uri);
 
         this.edit_queue = new EditQueue(
             this.requester,
@@ -391,6 +402,10 @@ export class WorkspaceContext {
         }
 
         this.config = getGhulConfig(this.workspace_root, settings, response_file, source_globs_file, manifest_compiler, this.host_compiler);
+
+        this.library_files = new Map((this.config.library_files ?? []).map(file => [file.replace(/\\/g, '/'), file]));
+
+        this.on_library_files?.(this.config.library_files ?? []);
 
         if (manifest_problems.length) {
             this.config.problems = [...manifest_problems, ...(this.config.problems ?? [])];
@@ -672,6 +687,25 @@ export class WorkspaceContext {
         }
 
         return this.document_change_tracker?.tryGetValidSourceFile(uri) != null;
+    }
+
+    // How the analyser names the file a URI names: a library file by the path
+    // the response file lists it under, which is how the analyser read it,
+    // and anything else by its URI, which is how it was sent.
+    analyserPath(uri: string): string {
+        if (this.library_files.size > 0) {
+            try {
+                const listed = this.library_files.get(fileURLToPath(normalizeFileUri(uri)).replace(/\\/g, '/'));
+
+                if (listed) {
+                    return listed;
+                }
+            } catch {
+                // not a file URI, so not a library file
+            }
+        }
+
+        return normalizeFileUri(uri);
     }
 
     // Absolute path to the response file the build writes this workspace's

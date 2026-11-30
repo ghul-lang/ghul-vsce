@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from 'fs';
+import { isAbsolute } from 'path';
 
 import { globSync } from 'glob';
 
@@ -27,6 +28,11 @@ export interface GhulConfig {
 	// missing file. Analysis is correspondingly incomplete until they appear,
 	// so consumers watch this set and reinitialize once it empties.
 	missing_assemblies: string[],
+	// The absolute paths of the source files the response file lists: the
+	// files of the source libraries the project compiles in, such as the
+	// runtime a wasm or llvm build compiles from source. The project's own
+	// sources are never listed there.
+	library_files?: string[],
 	// Human-readable descriptions of anything that went wrong while loading
 	// the configuration — an unreadable project file, malformed JSON, no
 	// compiler found. Empty when the workspace loaded cleanly. Consumers use
@@ -134,6 +140,7 @@ function readResponseFile(
 	response_file: string,
 	args: string[],
 	missing_assemblies: string[],
+	library_files: string[],
 	problems: string[]
 ): boolean {
 	if (!existsSync(response_file)) {
@@ -144,6 +151,10 @@ function readResponseFile(
 		let text = ('' + readFileSync(response_file, "utf-8")).replace(/^\uFEFF/, '');
 
 		for (let tokens of tokenizeResponseFile(text)) {
+			if (tokens.length === 1 && isAbsolute(tokens[0]) && tokens[0].endsWith(".ghul")) {
+				library_files.push(tokens[0]);
+			}
+
 			if (tokens[0] === "-a" && tokens.length > 1) {
 				if (!existsSync(tokens[1])) {
 					missing_assemblies.push(tokens[1]);
@@ -287,6 +298,7 @@ export function getGhulConfig(
 	// Older still and there is neither, so the XML fallback runs as before.
 	let resolved_options = false;
 	let missing_assemblies: string[] = [];
+	let library_files: string[] = [];
 
 	// ghul.runtime 14.3.0+'s GenerateGhulResponseFile (ghul-lang/ghul#2132)
 	// carries the resolved options and the resolved references together, as
@@ -294,7 +306,7 @@ export function getGhulConfig(
 	// and neither of the two JSON files it replaced is consulted.
 	let resolved_from_response_file =
 		response_file != null &&
-		readResponseFile(response_file, args as string[], missing_assemblies, problems);
+		readResponseFile(response_file, args as string[], missing_assemblies, library_files, problems);
 
 	if (resolved_from_response_file) {
 		resolved_options = true;
@@ -607,6 +619,7 @@ export function getGhulConfig(
 		want_plaintext_hover: settings.want_plaintext_hover ?? false,
 		incremental_analysis,
 		missing_assemblies,
+		library_files,
 		problems
 	};
 }

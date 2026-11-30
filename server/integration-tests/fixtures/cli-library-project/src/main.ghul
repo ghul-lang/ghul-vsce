@@ -1,0 +1,5 @@
+use IO.Std.write_line
+
+let doubled = [1, 2, 3] |> Ghul.Pipes.map(x => x * 2) |> Collections.LIST()
+
+write_line("{doubled.count}")
