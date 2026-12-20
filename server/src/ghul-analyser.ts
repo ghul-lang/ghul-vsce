@@ -16,6 +16,7 @@ import { ConfigEventEmitter } from './config-event-emitter';
 import { ServerEventEmitter } from './server-event-emitter';
 import { EditQueue } from './edit-queue';
 import { normalizeFileUri } from './normalize-file-uri';
+import { rootedGlob, sourceFilePath } from './document-change-tracker';
 
 export class GhulAnalyser {
     server_event_emitter: ServerEventEmitter;
@@ -85,10 +86,26 @@ export class GhulAnalyser {
             }
         });
 
+        // An open document need not be on disk: an editor can hold a file it
+        // has not saved, and a client that keeps its documents in memory
+        // saves none. If the project's patterns take it, it is a source all the same.
+        let on_disk = new Set(documents.map(document => normalizeFileUri(document.uri)));
+
+        let globs = config.source.map(glob => rootedGlob(this.workspace_root, glob));
+        let exclude_globs = (config.exclude ?? []).map(glob => rootedGlob(this.workspace_root, glob));
+
+        for (let [uri, source] of open_source_by_uri) {
+            if (
+                !on_disk.has(uri) &&
+                sourceFilePath(uri, globs, exclude_globs)?.endsWith('.ghul')
+            ) {
+                documents.push({ uri, source });
+            }
+        }
+
         // Declare which of this project's files are open before the first
         // edit, so the analyser scopes editor-only hints from the very first
-        // compile. The intersection of the project's files with the open
-        // buffers is exactly this workspace's open files.
+        // compile.
         let open_uris = documents
             .map(document => document.uri)
             .filter(uri => open_source_by_uri.has(normalizeFileUri(uri)));

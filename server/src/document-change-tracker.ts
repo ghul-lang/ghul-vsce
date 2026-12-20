@@ -29,6 +29,28 @@ export function rootedGlob(workspace_root: string, glob: string): string {
     return posix.normalize(`${root}/${pattern}`);
 }
 
+// The path of the file a URI names, where a project's globs, made absolute by
+// rootedGlob, take it as one of its sources, and null otherwise. It asks about
+// the name alone: the file need not exist.
+export function sourceFilePath(uri: string, globs: string[], exclude_globs: string[]): string | null {
+    const parsed_uri = URI.parse(uri);
+
+    if (parsed_uri.scheme != "file" || !parsed_uri.fsPath) {
+        return null;
+    }
+
+    const path = parsed_uri.fsPath.replace(/\\/g, "/");
+
+    if (
+        globs.some(glob => minimatch(path, glob)) &&
+        !exclude_globs.some(glob => minimatch(path, glob))
+    ) {
+        return parsed_uri.fsPath;
+    }
+
+    return null;
+}
+
 // Minimal contract DocumentChangeTracker needs from its owning workspace.
 // Declared structurally to avoid an import cycle with WorkspaceContext.
 export interface ReinitializableWorkspace {
@@ -167,28 +189,6 @@ export class DocumentChangeTracker {
     }
 
     tryGetValidSourceFile(uri: string) {
-        let parsed_uri = URI.parse(uri);
-
-        if (parsed_uri.scheme != "file") {
-            return null;
-        }
-
-        let fn = parsed_uri.fsPath;
-
-        if (!fn) {
-            return null;
-        }
-
-        // FIXME: is there a better way to do this?
-        let fn_munged = fn.replace(/\\/g, "/");
-
-        if (
-            this.globs.some(glob => minimatch(fn_munged, glob)) &&
-            !this.exclude_globs.some(glob => minimatch(fn_munged, glob))
-        ) {
-            return fn;
-        }
-
-        return null;
+        return sourceFilePath(uri, this.globs, this.exclude_globs);
     }
 }
