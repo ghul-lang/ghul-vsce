@@ -170,6 +170,46 @@ describe('GhulAnalyser', () => {
         expect(editQueue.started[0][0].source).toBe('class A is {} // unsaved buffer');
     });
 
+    it('analyses an open document that is not on disk, and declares it open', () => {
+        writeFileSync(join(workspace, 'a.ghul'), 'on disk');
+
+        const uriOf = (...path: string[]) => pathToFileURL(join(workspace, ...path)).toString();
+
+        new GhulAnalyser(
+            editQueue as unknown as EditQueue,
+            configEvents,
+            serverEvents,
+            fakeDocuments([
+                { uri: uriOf('a.ghul'), text: 'open and on disk' },
+                { uri: uriOf('src', 'unsaved.ghul'), text: 'open only' },
+                { uri: uriOf('excluded', 'b.ghul'), text: 'excluded' },
+                { uri: uriOf('notes.txt'), text: 'not a source file' },
+                { uri: 'file:///another/project/c.ghul', text: 'of another project' },
+                { uri: 'untitled:Untitled-1', text: 'without a path' },
+            ]),
+        );
+
+        configEvents.configAvailable(workspace, {
+            block: false,
+            compiler: ['c'],
+            source: ['./**/*'],
+            exclude: ['excluded/**'],
+            arguments: [],
+            want_plaintext_hover: false,
+            incremental_analysis: false,
+            missing_assemblies: [],
+            problems: [],
+        });
+
+        serverEvents.listening();
+
+        expect(editQueue.open_files).toEqual([[uriOf('a.ghul'), uriOf('src', 'unsaved.ghul')]]);
+        expect(editQueue.started).toEqual([[
+            { uri: uriOf('a.ghul'), source: 'open and on disk' },
+            { uri: uriOf('src', 'unsaved.ghul'), source: 'open only' },
+        ]]);
+    });
+
     it('resolves relative source patterns against workspace_root, not process.cwd', () => {
         // In a multi-root session each workspace has its own analyser but
         // shares the language server's process. globSync without an explicit
