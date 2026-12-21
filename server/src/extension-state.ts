@@ -14,7 +14,7 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 import { URI } from 'vscode-uri';
 
 import { accessSync, constants } from 'fs';
-import { dirname } from 'path';
+import { dirname, posix } from 'path';
 
 import { ConnectionEventHandler } from './connection-event-handler';
 
@@ -25,6 +25,8 @@ import { trace } from './request-trace';
 import { AnalyserPool } from './analyser-pool';
 
 import { normalizeFileUri } from './normalize-file-uri';
+
+import { PROJECT_FILE } from './document-change-tracker';
 
 import { boundaryExcludes, discoverRoots, DiscoveredRoots } from './project-roots';
 import { nearestTestRoot } from './test-root';
@@ -928,15 +930,43 @@ export class ExtensionState {
                 this.scheduleRediscovery();
             }
 
-            const workspace = this.getWorkspaceForUri(change.uri, Use.WATCH);
+            // A project file is none of the project's sources, so asking which
+            // project compiles it finds none: it goes to the projects it
+            // configures instead.
+            const workspaces = PROJECT_FILE.test(change.uri)
+                ? this.workspacesConfiguredBy(change.uri)
+                : [this.getWorkspaceForUri(change.uri, Use.WATCH)];
 
-            if (!workspace) {
-                continue;
+            for (const workspace of workspaces) {
+                workspace?.document_change_tracker?.onDidChangeWatchedFiles({
+                    changes: [change]
+                });
             }
-
-            workspace.document_change_tracker?.onDidChangeWatchedFiles({
-                changes: [change]
-            });
         }
+    }
+
+    // The started projects a project file can change the analyser of: the
+    // one in the directory holding it and every one below that, since a
+    // Directory.Build.props or a collection's manifest reaches the projects
+    // under it. A dotnet-tools.json is read from the .config directory of
+    // the project it pins tools for.
+    private workspacesConfiguredBy(uri: string): WorkspaceContext[] {
+        let fs_path: string;
+
+        try {
+            fs_path = URI.parse(uri).fsPath.replace(/\\/g, '/');
+        } catch {
+            return [];
+        }
+
+        let directory = posix.dirname(fs_path);
+
+        if (posix.basename(fs_path) === 'dotnet-tools.json' && posix.basename(directory) === '.config') {
+            directory = posix.dirname(directory);
+        }
+
+        return Array.from(this.workspaces.values()).filter(
+            workspace => this.isUnder(workspace.workspace_root, directory)
+        );
     }
 }
