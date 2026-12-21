@@ -51,6 +51,14 @@ export function sourceFilePath(uri: string, globs: string[], exclude_globs: stri
     return null;
 }
 
+// A file that changes what a project's analyser is started with: its project
+// file or manifest and the lock file beside it, a test's test.json, the MSBuild
+// props files around it, and the .NET tool manifest that pins the compiler.
+export const PROJECT_FILE = new RegExp(
+    `(^|/)([^/]+\\.ghulproj|Directory\\.(Build|Packages)\\.props|dotnet-tools\\.json|test\\.json|` +
+    `${MANIFEST.replace(/\./g, '\\.')}|${LOCKFILE.replace(/\./g, '\\.')})$`
+);
+
 // Minimal contract DocumentChangeTracker needs from its owning workspace.
 // Declared structurally to avoid an import cycle with WorkspaceContext.
 export interface ReinitializableWorkspace {
@@ -104,15 +112,7 @@ export class DocumentChangeTracker {
         }
 
         for (let c of params.changes) {
-            // FIXME: check for file name matches, not just
-            // uri suffixes:
-            if (
-                c.uri.endsWith(".ghulproj") ||
-                c.uri.endsWith("Directory.Build.props") ||
-                c.uri.endsWith("dotnet-tools.json") ||
-                c.uri.endsWith(MANIFEST) ||
-                c.uri.endsWith(LOCKFILE)
-            ) {
+            if (PROJECT_FILE.test(c.uri)) {
                 log("project file changed: " + c.uri);
 
                 this.debounced_reinitialize();

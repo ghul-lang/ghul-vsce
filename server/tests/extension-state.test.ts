@@ -48,6 +48,90 @@ describe('ExtensionState registry', () => {
         return fake;
     }
 
+    // A project file is none of a project's sources, so it is routed to the
+    // projects it configures: the one in its directory and those below it.
+    describe('project file changes', () => {
+        function registerWatching(workspace_root: string) {
+            const fake = registerFake(workspace_root, [`${workspace_root}/src/a.ghul`]) as any;
+
+            fake.document_change_tracker = { onDidChangeWatchedFiles: jest.fn() };
+
+            return fake;
+        }
+
+        function change(uri: string, type: number = 2) {
+            ExtensionState.getInstance().onDidChangeWatchedFiles({ changes: [{ uri, type }] });
+        }
+
+        const delivered = (fake: any) => fake.document_change_tracker.onDidChangeWatchedFiles.mock.calls
+            .map((call: any[]) => call[0].changes[0].uri);
+
+        it.each([
+            ['ghul-project.json'],
+            ['ghul-project.lock.json'],
+            ['main.ghulproj'],
+            ['test.json'],
+            ['Directory.Build.props'],
+            ['.config/dotnet-tools.json'],
+        ])('a change to the project\'s %s reaches its tracker', file => {
+            const project = registerWatching('/w/main');
+
+            change(`file:///w/main/${file}`);
+
+            expect(delivered(project)).toEqual([`file:///w/main/${file}`]);
+        });
+
+        it.each([[1], [2], [3]])('a manifest created, changed or deleted reaches the tracker (type %s)', type => {
+            const project = registerWatching('/w/main');
+
+            change('file:///w/main/ghul-project.json', type);
+
+            expect(project.document_change_tracker.onDidChangeWatchedFiles)
+                .toHaveBeenCalledWith({ changes: [{ uri: 'file:///w/main/ghul-project.json', type }] });
+        });
+
+        it('a props file above two projects reaches both, and a sibling outside it neither', () => {
+            const app = registerWatching('/w/repo/app');
+            const tests = registerWatching('/w/repo/app/unit-tests');
+            const other = registerWatching('/w/other');
+
+            change('file:///w/repo/Directory.Build.props');
+
+            expect(delivered(app)).toEqual(['file:///w/repo/Directory.Build.props']);
+            expect(delivered(tests)).toEqual(['file:///w/repo/Directory.Build.props']);
+            expect(delivered(other)).toEqual([]);
+        });
+
+        it('a nested project\'s manifest reaches that project, not the one around it', () => {
+            const outer = registerWatching('/w/main');
+            const inner = registerWatching('/w/main/tests/case');
+
+            change('file:///w/main/tests/case/test.json');
+
+            expect(delivered(inner)).toEqual(['file:///w/main/tests/case/test.json']);
+            expect(delivered(outer)).toEqual([]);
+        });
+
+        it('a folder with both a .ghulproj and a ghul-project.json is told about either', () => {
+            const project = registerWatching('/w/main');
+
+            change('file:///w/main/main.ghulproj');
+            change('file:///w/main/ghul-project.json');
+
+            expect(delivered(project)).toEqual(['file:///w/main/main.ghulproj', 'file:///w/main/ghul-project.json']);
+        });
+
+        it('a source file still goes only to the project that compiles it', () => {
+            const outer = registerWatching('/w/main');
+            const inner = registerWatching('/w/main/unit-tests');
+
+            change('file:///w/main/unit-tests/src/a.ghul');
+
+            expect(delivered(inner)).toEqual(['file:///w/main/unit-tests/src/a.ghul']);
+            expect(delivered(outer)).toEqual([]);
+        });
+    });
+
     it('routes a file to the nested project whose sources include it', () => {
         const outer = registerFake('/w/main', ['/w/main/src/a.ghul']);
         const inner = registerFake('/w/main/unit-tests', ['/w/main/unit-tests/src/t.ghul']);

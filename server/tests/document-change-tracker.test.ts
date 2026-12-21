@@ -208,6 +208,8 @@ describe('DocumentChangeTracker', () => {
             ['file:///workspace/.config/dotnet-tools.json'],
             ['file:///workspace/ghul-project.json'],
             ['file:///workspace/ghul-project.lock.json'],
+            ['file:///workspace/Directory.Packages.props'],
+            ['file:///workspace/test.json'],
         ])('returns after seeing a project-relevant change for %s (does not queue)', uri => {
             const params = createDidChangeWatchedFilesParams(uri, FileChangeType.Changed);
 
@@ -215,6 +217,35 @@ describe('DocumentChangeTracker', () => {
 
             // The function returns early after scheduling the debounced reinitialise:
             expect(editQueue.queueEdit3).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['file:///workspace/ghul-project.json', FileChangeType.Created],
+            ['file:///workspace/ghul-project.json', FileChangeType.Changed],
+            ['file:///workspace/ghul-project.json', FileChangeType.Deleted],
+            ['file:///workspace/ghul-project.lock.json', FileChangeType.Changed],
+            ['file:///workspace/test.json', FileChangeType.Changed],
+            ['file:///workspace/test.ghulproj', FileChangeType.Deleted],
+        ])('re-initialises once after %s changes (type %s)', (uri, type) => {
+            documentChangeTracker.onDidChangeWatchedFiles(createDidChangeWatchedFilesParams(uri, type));
+
+            jest.advanceTimersByTime(5000);
+
+            expect(workspace.reinitialize).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            ['file:///workspace/my-ghul-project.json'],
+            ['file:///workspace/ghul-project.json.orig'],
+            ['file:///workspace/package.json'],
+        ])('does not re-initialise for %s, which only resembles a project file', uri => {
+            documentChangeTracker.onDidChangeWatchedFiles(
+                createDidChangeWatchedFilesParams(uri, FileChangeType.Changed)
+            );
+
+            jest.advanceTimersByTime(5000);
+
+            expect(workspace.reinitialize).not.toHaveBeenCalled();
         });
 
         it('a .block-compiler change reinitialises the workspace immediately', () => {
