@@ -1,3 +1,5 @@
+import { FileChangeType } from 'vscode-languageserver';
+
 import { ExtensionState } from '../src/extension-state';
 
 // ExtensionState now owns the workspace registry only — the LSP Connection
@@ -59,7 +61,7 @@ describe('ExtensionState registry', () => {
             return fake;
         }
 
-        function change(uri: string, type: number = 2) {
+        function change(uri: string, type: FileChangeType = FileChangeType.Changed) {
             ExtensionState.getInstance().onDidChangeWatchedFiles({ changes: [{ uri, type }] });
         }
 
@@ -81,7 +83,11 @@ describe('ExtensionState registry', () => {
             expect(delivered(project)).toEqual([`file:///w/main/${file}`]);
         });
 
-        it.each([[1], [2], [3]])('a manifest created, changed or deleted reaches the tracker (type %s)', type => {
+        it.each([
+            [FileChangeType.Created],
+            [FileChangeType.Changed],
+            [FileChangeType.Deleted],
+        ] as [FileChangeType][])('a manifest created, changed or deleted reaches the tracker (type %s)', type => {
             const project = registerWatching('/w/main');
 
             change('file:///w/main/ghul-project.json', type);

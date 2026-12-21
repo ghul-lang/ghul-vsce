@@ -226,7 +226,7 @@ describe('DocumentChangeTracker', () => {
             ['file:///workspace/ghul-project.lock.json', FileChangeType.Changed],
             ['file:///workspace/test.json', FileChangeType.Changed],
             ['file:///workspace/test.ghulproj', FileChangeType.Deleted],
-        ])('re-initialises once after %s changes (type %s)', (uri, type) => {
+        ] as [string, FileChangeType][])('re-initialises once after %s changes (type %s)', (uri, type) => {
             documentChangeTracker.onDidChangeWatchedFiles(createDidChangeWatchedFilesParams(uri, type));
 
             jest.advanceTimersByTime(5000);
