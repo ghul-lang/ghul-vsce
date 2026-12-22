@@ -56,6 +56,10 @@
 				},
 				{
 					"name": "punctuation.section.brackets.ghul",
+					"match": "\\[\\?"
+				},
+				{
+					"name": "punctuation.section.brackets.ghul",
 					"match": "\\["
 				},
 				{
@@ -77,6 +81,10 @@
 				{
 					"name": "keyword.operator.ghul",
 					"match": "\\)"
+				},
+				{
+					"name": "keyword.operator.ghul",
+					"match": "\\[\\?"
 				},
 				{
 					"name": "keyword.operator.ghul",

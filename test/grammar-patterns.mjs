@@ -78,6 +78,7 @@ function scopes(text) {
 const NAME = 'entity.name.ghul variable.other.ghul';
 const TYPE = 'entity.name.type.ghul';
 const OPERATOR = 'keyword.operator.ghul';
+const BRACKET = 'punctuation.section.brackets.ghul';
 
 for (const [text, scope] of [
     ['value', NAME],
@@ -93,6 +94,8 @@ for (const [text, scope] of [
     ['=~', OPERATOR],
     ['×', OPERATOR],
     ['∪', OPERATOR],
+    ['[', BRACKET],
+    ['[?', BRACKET],
 ]) check(`${text} is ${scope.split(' ')[0]}`, scopes(text).has(scope));
 
 // A letter is never a symbol, so a name and an operator never share a
@@ -102,6 +105,15 @@ for (const [text, scope] of [
     ['×', NAME],
     ['`', OPERATOR],
 ]) check(`${text} is not ${scope.split(' ')[0]}`, !scopes(text).has(scope));
+
+// `[?` opens an index as one token, so it has to be tried before `[`:
+// otherwise the `?` runs into an operator after it, as in `xs[?-1]`.
+for (const group of ['brackets', 'brackets_as_operators']) {
+    const matches = grammar.repository[group].patterns.map(rule => rule.match);
+
+    check(`[? is tried before [ in ${group}`,
+        matches.indexOf('\\[\\?') >= 0 && matches.indexOf('\\[\\?') < matches.indexOf('\\['));
+}
 
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exit(failures ? 1 : 0);
