@@ -11,6 +11,7 @@ import {
     firstListedTarget,
     responseFileTarget,
     coveredBySources,
+    hostNameFor,
     isOlder,
     toolArguments,
 } from '../src/manifest-project';
@@ -90,6 +91,22 @@ describe('manifest projects', () => {
             expect(toolArguments({ compiler_host: 'llvm', compiler_path: '/opt/ghul' })).toEqual(['--compiler-host', 'llvm', '--compiler', '/opt/ghul']);
             expect(toolArguments({ compiler_host: null, compiler_path: null })).toEqual([]);
             expect(toolArguments(undefined)).toEqual([]);
+        });
+    });
+
+    describe('hostNameFor', () => {
+        it('gives each ghul tool release its own name for the native host, whichever the settings use', () => {
+            for (let setting of ['native', 'llvm']) {
+                expect(hostNameFor('12.2.0', setting)).toBe('llvm');
+                expect(hostNameFor('13.0.0', setting)).toBe('native');
+            }
+        });
+
+        it('leaves the other hosts as they are', () => {
+            for (let setting of ['auto', 'dotnet', 'wasm']) {
+                expect(hostNameFor('12.2.0', setting)).toBe(setting);
+                expect(hostNameFor('13.0.0', setting)).toBe(setting);
+            }
         });
     });
 

@@ -90,9 +90,9 @@ workspace folder:
   `manifest`, a nested project whose directory the manifest's `sources` cover
   is part of it rather than a project of its own.
 - `ghul.compilerHost` — how the compiler that analyses a `ghul-project.json`
-  project is run: `dotnet`, `llvm` (the compiler built for llvm, a native
-  executable, on Linux x64 and arm64), `wasm` (under Node), or `auto` for the
-  ghul tool's own choice. Unset leaves it to the ghul tool. Needs the ghul tool
+  project is run: `dotnet`, `native` (a native executable, on Linux x64 and
+  arm64), `wasm` (under Node), or `auto` for the ghul tool's own choice.
+  `llvm` is the older name for `native`, and you can still use it. Unset leaves it to the ghul tool. Needs the ghul tool
   9.8.0 or later; an older one is reported and the setting is ignored.
 - `ghul.compilerPath` — a compiler to analyse a `ghul-project.json` project
   with, in place of the one the ghul tool would install: a native `ghul`

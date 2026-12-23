@@ -171,6 +171,20 @@ export function toolArguments(choice: ToolChoice | undefined): string[] {
 // The first ghul tool release that takes `--compiler-host`.
 export const COMPILER_HOST_RELEASE = '9.8.0';
 
+// The first ghul tool release that calls the native host `native`. Earlier
+// ones know it only as `llvm`, and this one and later warn about that name.
+export const NATIVE_NAME_RELEASE = '13.0.0';
+
+// The name the ghul tool at `version` has for `host`, which the settings can
+// give as `native` or `llvm` whichever tool is installed.
+export function hostNameFor(version: string, host: string): string {
+    if (host !== 'native' && host !== 'llvm') {
+        return host;
+    }
+
+    return isOlder(version, NATIVE_NAME_RELEASE) ? 'llvm' : 'native';
+}
+
 // The ghul tool's own version, as `ghul version` reports it, or null where it
 // cannot be found out.
 export function toolVersion(workspace: string): string | null {

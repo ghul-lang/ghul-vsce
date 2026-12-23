@@ -31,7 +31,7 @@ import { restoreDotNetTools } from './restore-dotnet-tools';
 import { generateAssembliesJson } from './generate-assemblies-json';
 import { generateGhulOptionsJson } from './generate-ghul-options-json';
 import { generateResponseFile } from './generate-response-file';
-import { COMPILER_HOST_RELEASE, generateManifestResponseFile, hasGhulproj, isManifestProject, isOlder, manifestCompiler, toolArguments, toolVersion } from './manifest-project';
+import { COMPILER_HOST_RELEASE, generateManifestResponseFile, hasGhulproj, hostNameFor, isManifestProject, isOlder, manifestCompiler, toolArguments, toolVersion } from './manifest-project';
 import { TempDirectory } from './temp-directory';
 import { normalizeFileUri } from './normalize-file-uri';
 
@@ -552,6 +552,7 @@ export class WorkspaceContext {
                 problems.push(problem);
                 choice.compiler_host = null;
             } else {
+                choice.compiler_host = hostNameFor(version, choice.compiler_host);
                 log(`compiler host: ${choice.compiler_host}, from ghul.compilerHost`);
             }
         }
