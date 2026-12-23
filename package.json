@@ -98,12 +98,13 @@
             null,
             "auto",
             "dotnet",
-            "llvm",
-            "wasm"
+            "native",
+            "wasm",
+            "llvm"
           ],
           "default": null,
           "scope": "resource",
-          "markdownDescription": "How the compiler that analyses a `ghul-project.json` project is run: `dotnet` the managed compiler, `llvm` the compiler built for llvm (a native executable, on Linux x64 and arm64), `wasm` the compiler built for wasm, under Node. `auto` lets the ghul tool choose, whatever `GHUL_COMPILER_HOST` says; unset leaves it to the ghul tool and the environment. A manifest's `compiler-build` is still the project's own choice. Needs the ghul tool 9.8.0 or later. Changing this restarts the analyser."
+          "markdownDescription": "How the compiler that analyses a `ghul-project.json` project is run: `dotnet` the managed compiler, `native` the compiler as a native executable (on Linux x64 and arm64), `wasm` the compiler built for wasm, under Node. `llvm` is the older name for `native`. `auto` lets the ghul tool choose, whatever `GHUL_COMPILER_HOST` says; unset leaves it to the ghul tool and the environment. A manifest's `compiler-build` is still the project's own choice. Needs the ghul tool 9.8.0 or later. Changing this restarts the analyser."
         },
         "ghul.compilerPath": {
           "type": [
