@@ -238,6 +238,19 @@ export function activate(context: ExtensionContext) {
 		render();
 	}
 
+	function forgetServer() {
+		for (const token of Array.from(holdTimers.keys())) {
+			clearHold(token);
+		}
+
+		progressMessages.clear();
+		unavailable.clear();
+		metrics.clear();
+		pool = null;
+
+		render();
+	}
+
 	statusBarItem.command = 'ghul.showAnalysers';
 
 	context.subscriptions.push(
@@ -363,8 +376,14 @@ export function activate(context: ExtensionContext) {
 
 		sendVisibleDocuments();
 
-		// A server started again knows nothing of what the last one was told.
 		context.subscriptions.push(client.onDidChangeState(e => {
+			// What a server that has gone last said describes nothing now, and
+			// the next one reports only what differs from its own start.
+			if (e.newState === State.Stopped) {
+				forgetServer();
+			}
+
+			// A server started again knows nothing of what the last one was told.
 			if (e.newState === State.Running) {
 				sendVisibleDocuments();
 			}
