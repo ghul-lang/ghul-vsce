@@ -225,3 +225,22 @@ export function boundaryExcludes(root: string, others: Iterable<string>): string
 
     return outermost.map(path => `${path}/**`);
 }
+
+// The `excludes` of boundaryExcludes that apply to a project with these
+// source patterns. A pattern that names a nested project's directory, or one
+// inside it, asks for those files on purpose, and the build compiles them. A
+// pattern that only reaches them through a wildcard further out doesn't.
+export function boundariesFor(excludes: string[], sources: string[]): string[] {
+    let named = sources.map(pattern => {
+        let parts = pattern.replace(/\\/g, '/').split('/').filter(part => part !== '.');
+        let wildcard = parts.findIndex(part => /[*?[{]/.test(part));
+
+        return `${parts.slice(0, wildcard < 0 ? undefined : wildcard).join('/')}/`;
+    });
+
+    return excludes.filter(exclude => {
+        let directory = exclude.slice(0, -'**'.length);
+
+        return !named.some(name => name.startsWith(directory));
+    });
+}

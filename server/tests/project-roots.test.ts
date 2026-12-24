@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { boundaryExcludes, classify, discoverRoots } from '../src/project-roots';
+import { boundariesFor, boundaryExcludes, classify, discoverRoots } from '../src/project-roots';
 
 let root: string;
 
@@ -163,5 +163,19 @@ describe('boundaryExcludes', () => {
 
     it('does not mistake a sibling with a shared prefix for a nested root', () => {
         expect(boundaryExcludes('/r/a', ['/r/ab'])).toEqual([]);
+    });
+});
+
+describe('boundariesFor', () => {
+    const excludes = ['machine/x/**', 'tests/**'];
+
+    it('lets in a nested project\'s files that the sources name', () => {
+        expect(boundariesFor(excludes, ['src/*.ghul', 'machine/x/common/*.ghul'])).toEqual(['tests/**']);
+        expect(boundariesFor(excludes, ['./tests/**/*.ghul'])).toEqual(['machine/x/**']);
+        expect(boundariesFor(excludes, ['tests/one.ghul'])).toEqual(['machine/x/**']);
+    });
+
+    it('keeps out the ones that only a wildcard further out reaches', () => {
+        expect(boundariesFor(excludes, ['**/*.ghul', 'machine/**/*.ghul', '*/x/*.ghul', 'tests2/*.ghul'])).toEqual(excludes);
     });
 });
