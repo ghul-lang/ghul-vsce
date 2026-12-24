@@ -196,6 +196,15 @@ describe('ServerManager (state helpers)', () => {
             expect((manager.child!.kill as jest.Mock)).toHaveBeenCalled();
         });
 
+        it('stops reading what the compiler has still to say', () => {
+            const removeAllListeners = jest.fn();
+            manager.child = { kill: jest.fn(), stdout: { removeAllListeners } } as any;
+
+            manager.kill();
+
+            expect(removeAllListeners).toHaveBeenCalledWith('data');
+        });
+
         it('cancels a pending back-off restart so it cannot fire after shutdown', () => {
             manager.child = { kill: jest.fn() } as any;
             manager.restart_timer = setTimeout(() => { /* would relaunch */ }, 10000);

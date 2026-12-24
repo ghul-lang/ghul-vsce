@@ -358,6 +358,19 @@ describe('WorkspaceContext.initialize', () => {
     // The analyser reads a library's sources from the paths the response
     // file lists, and knows them by those paths; the project's own sources
     // are sent to it, and it knows them by their URIs.
+    it('does not start the compiler of a project closed while it was being set up', async () => {
+        stubConfig([]);
+        const available = jest.fn();
+        context.config_event_emitter.onConfigAvailable(available);
+
+        const setup = context.initialize();
+        context.dispose();
+        await setup;
+        await context.initialize();
+
+        expect(available).not.toHaveBeenCalled();
+    });
+
     it('names a library file to the analyser by the path the response file lists it under', async () => {
         const config = stubConfig([]);
         config.library_files = ['/store/runtime/src/pipes.ghul'];

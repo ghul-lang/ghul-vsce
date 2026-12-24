@@ -352,6 +352,10 @@ export class WorkspaceContext {
     }
 
     private async runInitialize(): Promise<void> {
+        if (this.disposed) {
+            return;
+        }
+
         let problems: string[] = [];
 
         // The response file is written first; getGhulConfig reads it to build
@@ -400,6 +404,15 @@ export class WorkspaceContext {
             manifest_compiler = found.compiler ?? null;
         } else {
             response_file = await this.resolveGhulprojOptions(problems, response_file, source_globs_file);
+        }
+
+        // Closed while its options were being resolved: starting the compiler
+        // now would leave it running with nothing to stop it, and its
+        // diagnostics on screen with nothing to clear them.
+        if (this.disposed) {
+            this.progress.end(Activity.Setup);
+
+            return;
         }
 
         this.config = getGhulConfig(this.workspace_root, settings, response_file, source_globs_file, manifest_compiler, this.host_compiler);
@@ -728,9 +741,13 @@ export class WorkspaceContext {
         return this.temp_directory.path('analysis.rsp');
     }
 
+    private disposed = false;
+
     // Everything this workspace owns outside its own process: the analyser,
-    // and the generated files it was launched from.
+    // and the generated files it was launched from. It can't be started again.
     dispose() {
+        this.disposed = true;
+
         this.server_manager?.kill();
         this.document_change_tracker?.dispose();
         this.stopWatchingMissingAssemblies();
