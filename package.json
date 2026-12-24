@@ -21,6 +21,13 @@
   ],
   "main": "./client/out/extension",
   "contributes": {
+    "commands": [
+      {
+        "command": "ghul.installTool",
+        "title": "Install the ghul Command-Line Tool",
+        "category": "ghūl"
+      }
+    ],
     "languages": [
       {
         "id": "ghul",
@@ -114,6 +121,31 @@
           "default": null,
           "scope": "machine-overridable",
           "markdownDescription": "A compiler to analyse a `ghul-project.json` project with, in place of the one the ghul tool would install: a path to a native `ghul` executable, or a command such as `dotnet /path/to/ghul.dll`. Changing this restarts the analyser."
+        },
+        "ghul.toolPath": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "scope": "machine",
+          "markdownDescription": "The `ghul` command-line tool to use for `ghul-project.json` projects, as a full path. If you don't set it, the extension uses the `ghul` on your `PATH`, or else one installed in its usual place."
+        },
+        "ghul.installTool": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "always",
+            "never"
+          ],
+          "enumDescriptions": [
+            "Ask before installing it.",
+            "Install it without asking.",
+            "Never install it."
+          ],
+          "default": "ask",
+          "scope": "machine",
+          "markdownDescription": "Whether the extension installs the `ghul` command-line tool when a `ghul-project.json` project needs it and it isn't installed. The extension downloads the latest release from GitHub and checks its checksum."
         },
         "ghul.projectFile": {
           "type": "string",

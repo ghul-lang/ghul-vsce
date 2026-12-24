@@ -84,6 +84,14 @@ workspace folder:
   large project, at the cost of some answers being briefly out of date after an
   edit that changes a declaration. Off unless turned on.
 - `ghul.plaintextHover` — render hovers as plain text rather than markdown.
+- `ghul.toolPath` — the `ghul` command-line tool to use for
+  `ghul-project.json` projects, as a full path. If you don't set it, the
+  extension uses the `ghul` on your `PATH`, or else one installed in its usual
+  place.
+- `ghul.installTool` — whether the extension installs `ghul` when a
+  `ghul-project.json` project needs it and it isn't installed: `ask` (the
+  default) asks first, `always` installs it without asking, and `never` doesn't
+  install it.
 - `ghul.projectFile` — which file a project is read from where a folder holds
   both a `.ghulproj` and a `ghul-project.json`: `auto` takes the `.ghulproj`,
   and `manifest` takes the `ghul-project.json`, read by the ghul tool. Under

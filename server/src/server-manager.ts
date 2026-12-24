@@ -12,6 +12,7 @@ import { Connection } from 'vscode-languageserver';
 import { LineLog, log } from './log';
 
 import { GhulConfig } from './ghul-config';
+import { clientOffersTool } from './manifest-project';
 
 import { ResponseHandler } from './response-handler';
 import { ResponseParser } from './response-parser';
@@ -488,6 +489,12 @@ export class ServerManager {
 		}
 
 		this.last_failure = message;
+
+		// The client says this one itself, with an offer to install it.
+		if (this.ghul_config?.tool_missing && clientOffersTool()) {
+			this.connection?.sendNotification?.('ghul/toolMissing');
+			return;
+		}
 
 		this.connection?.window?.showErrorMessage(message);
 	}

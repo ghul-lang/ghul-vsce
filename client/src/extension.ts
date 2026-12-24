@@ -6,11 +6,12 @@ import * as path from 'path';
 import { appendFileSync } from 'fs';
 
 import { ExtensionContext, StatusBarAlignment, commands, window, workspace } from 'vscode';
-import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } from 'vscode-languageclient/node';
+import { LanguageClient, LanguageClientOptions, ServerOptions, State, TransportKind } from 'vscode-languageclient/node';
 
 import {
 	AnalysisMetrics, PoolState, describeDetails, describeTooltip, describeUnavailable, runningRoots
 } from './status-tooltip';
+import { ToolSetup } from './tool-setup';
 
 export function activate(context: ExtensionContext) {
 	log("client entry point...")
@@ -256,6 +257,12 @@ export function activate(context: ExtensionContext) {
 	// coming and going.
 	render();
 
+	// Declared before the client that it restarts, since the client's options
+	// say which ghul to run.
+	const toolSetup = new ToolSetup(context, () => client.outputChannel, () => client.restart());
+
+	context.subscriptions.push(...toolSetup.register());
+
 	// Options to control the language client
 	let clientOptions: LanguageClientOptions = {
 		// Register the server for ghul source files
@@ -263,9 +270,10 @@ export function activate(context: ExtensionContext) {
 
 		// Which file a project is read from decides which projects there
 		// are, so the server needs it before it looks at any folder.
-		initializationOptions: {
+		initializationOptions: () => ({
 			projectFile: workspace.getConfiguration('ghul').get<string>('projectFile') ?? 'auto',
-		},
+			...toolSetup.serverOptions,
+		}),
 
 		// File watching is not configured here: the server registers the
 		// patterns it cares about itself, via workspace/didChangeWatchedFiles,
@@ -337,6 +345,7 @@ export function activate(context: ExtensionContext) {
 
 		context.subscriptions.push(
 			client.onNotification('ghul/metrics', (m: AnalysisMetrics) => setMetrics(m)),
+			client.onNotification('ghul/toolMissing', () => toolSetup.missing()),
 			client.onNotification('ghul/pool', (p: PoolState) => setPool(p)),
 			client.onNotification('ghul/unavailable', (u: { workspace: string, reason: string | null }) => setUnavailable(u))
 		);
@@ -353,6 +362,13 @@ export function activate(context: ExtensionContext) {
 		};
 
 		sendVisibleDocuments();
+
+		// A server started again knows nothing of what the last one was told.
+		context.subscriptions.push(client.onDidChangeState(e => {
+			if (e.newState === State.Running) {
+				sendVisibleDocuments();
+			}
+		}));
 
 		context.subscriptions.push(window.onDidChangeVisibleTextEditors(sendVisibleDocuments));
 

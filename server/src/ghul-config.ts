@@ -39,6 +39,9 @@ export interface GhulConfig {
 	// this to surface a diagnostic and to decide whether to back off rather
 	// than spawn-and-fail in a loop.
 	problems: string[],
+	// Whether the ghul command-line tool, which reads the project's manifest,
+	// was not found.
+	tool_missing?: boolean,
 }
 
 interface GhulOptionsFileJson {

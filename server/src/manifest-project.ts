@@ -18,7 +18,24 @@ import { log } from './log';
 export const MANIFEST = 'ghul-project.json';
 export const LOCKFILE = 'ghul-project.lock.json';
 
-const COMMAND = 'ghul';
+let COMMAND = 'ghul';
+
+// Whether the client offers to install the ghul tool where there is none, and
+// so says that it is missing itself.
+let client_offers_tool = false;
+
+// Takes the client's choice of ghul tool: the program to run, or null for
+// the one on the PATH, and whether the client offers to install one.
+export function setTool(command: string | null, offers_tool: boolean) {
+    COMMAND = command || 'ghul';
+    client_offers_tool = offers_tool;
+}
+
+export function clientOffersTool(): boolean {
+    return client_offers_tool;
+}
+
+export const TOOL_MISSING = `the ghul command-line tool is needed to open a ${MANIFEST} project, and was not found`;
 
 // A folder holding a .ghulproj is a .ghulproj project whether or not it also
 // holds a manifest, unless `prefer_manifest` says to take the manifest beside
@@ -234,7 +251,7 @@ export function firstListedTarget(workspace: string): string | null {
 
 function describeFailure(what: string, e: unknown, stderr?: string): string {
     if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') {
-        return `the ghul command-line tool is needed to open a ${MANIFEST} project, and was not found`;
+        return TOOL_MISSING;
     }
 
     let detail = stderr?.trim() || (e instanceof Error ? e.message : String(e));

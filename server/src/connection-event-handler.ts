@@ -54,6 +54,7 @@ import { CompilerQuickFixProvider } from './compiler-quick-fix-provider';
 
 import { WorkspaceContext } from './workspace-context';
 import { HostCompiler } from './ghul-config';
+import { setTool } from './manifest-project';
 
 // A command line, or the array of its words; anything else is not one.
 function commandLine(value: unknown): string[] | string | undefined {
@@ -276,6 +277,10 @@ export class ConnectionEventHandler {
         // Read before any folder is looked at, since it decides which file
         // each project is read from and which nested projects are its own.
         this.extension_state.setPreferManifest(params.initializationOptions?.projectFile === 'manifest');
+
+        const tool = params.initializationOptions?.toolPath;
+
+        setTool(typeof tool === 'string' ? tool : null, params.initializationOptions?.offersTool === true);
 
         this.extension_state.setHostCompiler(hostCompiler(params.initializationOptions));
 

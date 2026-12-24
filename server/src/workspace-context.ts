@@ -31,7 +31,7 @@ import { restoreDotNetTools } from './restore-dotnet-tools';
 import { generateAssembliesJson } from './generate-assemblies-json';
 import { generateGhulOptionsJson } from './generate-ghul-options-json';
 import { generateResponseFile } from './generate-response-file';
-import { COMPILER_HOST_RELEASE, generateManifestResponseFile, hasGhulproj, hostNameFor, isManifestProject, isOlder, manifestCompiler, toolArguments, toolVersion } from './manifest-project';
+import { COMPILER_HOST_RELEASE, TOOL_MISSING, generateManifestResponseFile, hasGhulproj, hostNameFor, isManifestProject, isOlder, manifestCompiler, toolArguments, toolVersion } from './manifest-project';
 import { TempDirectory } from './temp-directory';
 import { normalizeFileUri } from './normalize-file-uri';
 
@@ -409,6 +409,7 @@ export class WorkspaceContext {
 
         if (manifest_problems.length) {
             this.config.problems = [...manifest_problems, ...(this.config.problems ?? [])];
+            this.config.tool_missing = manifest_problems.includes(TOOL_MISSING);
         }
 
         // A nested project's files belong to that project, not to this one.
