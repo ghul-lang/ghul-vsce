@@ -56,13 +56,17 @@ no workspace file is needed.
   compiler, a compiler file or a command run on .NET, and otherwise with the
   compiler found as for any project.
 
-A `ghul-project.json` project is read by the ghul command-line tool, which
-says what the project compiles and which compiler analyses it. The manifest
-is in the shape ghul 10.0.0 and later read, described in the
-[ghul-cli README](https://github.com/ghul-lang/ghul-cli#projects); one the
-tool refuses, such as one with the keys of the first version (`tools`,
-`options`, `prefer`, `engine`, `host` or `compiler-build`), is reported with the
-tool's own message, which names what replaced each key.
+The extension reads a `ghul-project.json` project with the `ghul` command-line
+tool. If `ghul` isn't installed, the extension offers to download it from
+GitHub and install it for your user account. You can also run **ghūl: Install
+the ghul Command-Line Tool** from the command palette. You don't need the .NET
+SDK for a project that doesn't target .NET.
+
+The manifest is in the shape ghul 10.0.0 and later read, described in the
+[ghul-cli README](https://github.com/ghul-lang/ghul-cli#projects); if
+the tool refuses a manifest, such as one with the keys of the first version
+(`tools`, `options`, `prefer`, `engine`, `host` or `compiler-build`), the
+extension shows the tool's own message, which names what replaced each key.
 
 Each project's analyser is a compiler process holding the whole project in
 memory, so the extension keeps at most `ghul.analysers.max` of them running
@@ -79,22 +83,30 @@ How the extension behaves is configured through ordinary editor settings, so
 they appear in the Settings UI and can be set per user, per workspace, or per
 workspace folder:
 
-- `ghul.incrementalAnalysis` — reuse the analyser's existing state across an
+- `ghul.incrementalAnalysis`: reuse the analyser's existing state across an
   edit instead of rebuilding the whole project for each one. Much faster on a
   large project, at the cost of some answers being briefly out of date after an
   edit that changes a declaration. Off unless turned on.
-- `ghul.plaintextHover` — render hovers as plain text rather than markdown.
-- `ghul.projectFile` — which file a project is read from where a folder holds
+- `ghul.plaintextHover`: render hovers as plain text rather than markdown.
+- `ghul.toolPath`: the `ghul` command-line tool to use for
+  `ghul-project.json` projects, as a full path. If you don't set it, the
+  extension uses the `ghul` on your `PATH`. If there isn't one there, it uses
+  the one installed in its usual place.
+- `ghul.installTool`: whether the extension installs `ghul` when a
+  `ghul-project.json` project needs it and it isn't installed: `ask` (the
+  default) asks first, `always` installs it without asking, and `never` doesn't
+  install it.
+- `ghul.projectFile`: which file a project is read from if a folder holds
   both a `.ghulproj` and a `ghul-project.json`: `auto` takes the `.ghulproj`,
   and `manifest` takes the `ghul-project.json`, read by the ghul tool. Under
   `manifest`, a nested project whose directory the manifest's `sources` cover
   is part of it rather than a project of its own.
-- `ghul.compilerHost` — how the compiler that analyses a `ghul-project.json`
+- `ghul.compilerHost`: how the compiler that analyses a `ghul-project.json`
   project is run: `dotnet`, `native` (a native executable, on Linux x64 and
   arm64), `wasm` (under Node), or `auto` for the ghul tool's own choice.
   `llvm` is the older name for `native`, and you can still use it. Unset leaves it to the ghul tool. Needs the ghul tool
   9.8.0 or later; an older one is reported and the setting is ignored.
-- `ghul.compilerPath` — a compiler to analyse a `ghul-project.json` project
+- `ghul.compilerPath`: a compiler to analyse a `ghul-project.json` project
   with, in place of the one the ghul tool would install: a native `ghul`
   executable, or a command such as `dotnet /path/to/ghul.dll`.
 

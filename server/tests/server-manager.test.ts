@@ -1,3 +1,4 @@
+import { TOOL_MISSING, setTool } from '../src/manifest-project';
 import { EventEmitter } from 'events';
 import { writeFileSync } from 'fs';
 import { spawn } from 'child_process';
@@ -446,6 +447,33 @@ describe('ServerManager (state helpers)', () => {
             // The recorded problem is surfaced to the user verbatim:
             expect((connection.window.showErrorMessage as jest.Mock).mock.calls[0][0])
                 .toContain('no usable ghūl compiler found');
+        });
+
+        it('leaves a missing ghul tool to a client that offers to install it', () => {
+            setTool(null, true);
+
+            try {
+                manager.ghul_config = {
+                    ...baseConfig, compiler: undefined as unknown as string[], problems: [TOOL_MISSING], tool_missing: true
+                };
+
+                manager.start();
+
+                expect(connection.window.showErrorMessage).not.toHaveBeenCalled();
+                expect(connection.sendNotification).toHaveBeenCalledWith('ghul/toolMissing');
+            } finally {
+                setTool(null, false);
+            }
+        });
+
+        it('says that the ghul tool is missing where the client does not offer it', () => {
+            manager.ghul_config = {
+                ...baseConfig, compiler: undefined as unknown as string[], problems: [TOOL_MISSING], tool_missing: true
+            };
+
+            manager.start();
+
+            expect(connection.window.showErrorMessage).toHaveBeenCalledTimes(1);
         });
 
         it('reports the manifest problem as the reason, and only once across retries', () => {
