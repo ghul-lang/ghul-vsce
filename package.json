@@ -129,7 +129,7 @@
           ],
           "default": null,
           "scope": "machine",
-          "markdownDescription": "The `ghul` command-line tool to use for `ghul-project.json` projects, as a full path. If you don't set it, the extension uses the `ghul` on your `PATH`, or else one installed in its usual place."
+          "markdownDescription": "The `ghul` command-line tool to use for `ghul-project.json` projects, as a full path. If you don't set it, the extension uses the `ghul` on your `PATH`. If there isn't one there, it uses the one installed in its usual place."
         },
         "ghul.installTool": {
           "type": "string",

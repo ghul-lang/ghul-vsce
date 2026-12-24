@@ -66,7 +66,7 @@ export class ToolSetup {
 		const named = this.setting<string>('toolPath');
 
 		if (named) {
-			window.showErrorMessage(`ghūl: there is no ghul at ${named}, which the ghul.toolPath setting names.`);
+			window.showErrorMessage(`ghūl: could not find ${named}. Set ghul.toolPath to the full path of the ghul command-line tool, or remove the setting.`);
 			return;
 		}
 
@@ -80,7 +80,7 @@ export class ToolSetup {
 
 		if (!installerFor(this.machine())) {
 			await this.explain(
-				'ghūl: analyzing this project needs the ghul command-line tool. There is no download of it for this machine, ' +
+				'ghūl: to analyze this project, install the ghul command-line tool. The extension can\'t download it for this machine, ' +
 				'but you can install it with the .NET SDK: dotnet tool install -g ghul.cli');
 			return;
 		}
@@ -88,7 +88,7 @@ export class ToolSetup {
 		const mode = this.setting<string>('installTool') ?? 'ask';
 
 		if (mode === 'never') {
-			await this.explain('ghūl: analyzing this project needs the ghul command-line tool, which is not installed.');
+			await this.explain('ghūl: to analyze this project, install the ghul command-line tool.');
 			return;
 		}
 
@@ -98,7 +98,7 @@ export class ToolSetup {
 		}
 
 		const answer = await window.showInformationMessage(
-			'ghūl: analyzing this project needs the ghul command-line tool, which is not installed. ' +
+			'ghūl: the extension uses the ghul command-line tool to analyze this project, and ghul isn\'t installed. ' +
 			'Do you want to download it from GitHub and install it for your user account?',
 			INSTALL, NOT_NOW, NEVER);
 
@@ -132,8 +132,8 @@ export class ToolSetup {
 			log(`could not install ghul: ${detail}`);
 
 			this.askToRetry(e instanceof NoConnection
-				? `ghūl: ghul was not installed, because the download failed: ${detail}. Check your network connection, then try again.`
-				: `ghūl: ghul was not installed: ${detail}`);
+				? `ghūl: could not download ghul: ${detail}. Check your network connection, then try again.`
+				: `ghūl: could not install ghul: ${detail}`);
 
 			return;
 		}
@@ -145,7 +145,7 @@ export class ToolSetup {
 		await this.use(found);
 
 		window.showInformationMessage(found.missing_from_path
-			? 'ghūl: ghul is installed. You can use it in any terminal you open from now on in VS Code.'
+			? 'ghūl: ghul is installed. To use it in a terminal in VS Code, open a new terminal.'
 			: 'ghūl: ghul is installed.');
 	}
 
