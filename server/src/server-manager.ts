@@ -554,6 +554,10 @@ export class ServerManager {
 			// nothing to kill, and no exit to expect.
 			if (this.child) {
 				this.expecting_exit = true;
+
+				// Whatever it has still to say would be published after the
+				// diagnostics of a closed project are cleared.
+				this.child.stdout?.removeAllListeners('data');
 				this.child.kill();
 			}
 
