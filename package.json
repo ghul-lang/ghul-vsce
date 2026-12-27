@@ -279,7 +279,7 @@
     "typescript": "^7.0.0",
     "vscode-oniguruma": "^2.0.1",
     "webpack": "^5.106.2",
-    "webpack-cli": "^7.0.2"
+    "webpack-cli": "^8.0.0"
   },
   "dependencies": {
     "throttle-debounce": "^5.0.2"
